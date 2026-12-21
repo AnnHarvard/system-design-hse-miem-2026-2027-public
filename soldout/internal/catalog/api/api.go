@@ -55,6 +55,19 @@ type Seat struct {
 	SeatNo   int       `json:"num"`
 }
 
+// SectorLayout — неизменяемая схема продаж. Seats упорядочены по ряду и номеру, только для чтения.
+// Диапазон ID ограничивает запрос занятости, но сам по себе не определяет принадлежность сектору.
+type SectorLayout struct {
+	VenueID      uuid.UUID
+	Seats        []SeatPos
+	MinID, MaxID int64
+}
+
+type SeatPos struct {
+	ID        int64
+	RowNo, No int
+}
+
 // SeatMap — сводка карты зала по секторам (с занятия 2 полная карта не отдаётся: см. SectorSeatMap).
 type SeatMap struct {
 	EventID uuid.UUID       `json:"event_id"`
@@ -122,6 +135,7 @@ type Service interface {
 	ListEvents(ctx context.Context) ([]Event, error)
 	GetEvent(ctx context.Context, id uuid.UUID) (Event, error)
 	GetSeat(ctx context.Context, seatID int64) (Seat, error)
+	SectorLayout(ctx context.Context, sectorID uuid.UUID) (SectorLayout, error)
 	SeatMap(ctx context.Context, eventID uuid.UUID) (SeatMap, error)
 	SectorSeatMap(ctx context.Context, eventID, sectorID uuid.UUID) (SectorSeatMapResult, error)
 	CreateEvent(ctx context.Context, in CreateEventInput) (Event, error)

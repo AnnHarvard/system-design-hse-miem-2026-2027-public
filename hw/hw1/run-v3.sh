@@ -2,8 +2,8 @@
 # Запускать на нужной версии кода. Каждый запуск получает отдельную пустую БД.
 set -euo pipefail
 cd "$(dirname "$0")/../../soldout"
-stage=${1:?Укажите baseline, index или layout}
-case "$stage" in baseline|index|layout) ;; *) exit 2 ;; esac
+stage=${1:?Укажите baseline, index, layout или final}
+case "$stage" in baseline|index|layout|final) ;; *) exit 2 ;; esac
 export COMPOSE_PROJECT_NAME="hw1v3${stage}$$" SEED_SEATS_PER_EVENT=4000
 export LOG_FORMAT=json OTEL_NOISY_SAMPLER_ARG=1 MAILGW_FAIL_RATE=0
 export COMPOSE_OVERLAYS="-f compose/lesson-02.yml -f compose/lesson-04.yml -f compose/lite.yml"
@@ -52,5 +52,5 @@ cp "k6/results/storm-$stage.json" "$out/storm.json"
 sleep 3
 wait_queue
 make invariants > "$out/invariants-storm.txt"
-if [[ "$stage" == layout ]]; then python3 ../hw/hw1/review.py > "$out/review-after.txt"; fi
+if [[ "$stage" == final ]]; then python3 ../hw/hw1/review.py > "$out/review-after.txt"; fi
 exit "$rc"

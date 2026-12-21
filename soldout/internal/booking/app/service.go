@@ -52,9 +52,8 @@ type Store interface {
 	ListUserOrders(ctx context.Context, userID uuid.UUID) ([]domain.Order, error)
 	SeatStates(ctx context.Context, eventID uuid.UUID) (map[int64]api.SeatState, error)
 	SoldCount(ctx context.Context, eventID uuid.UUID) (int, error)
-	SectorSeats(ctx context.Context, sectorID uuid.UUID) ([]domain.SeatPos, error)
-	SectorTakenSeats(ctx context.Context, eventID, sectorID uuid.UUID) (map[int64]bool, error)
-	FindGroupByKey(ctx context.Context, key string) (domain.Group, []domain.Hold, int, error) // группа, hold'ы, ряд
+	SectorTakenSeats(ctx context.Context, eventID uuid.UUID, minID, maxID int64) (map[int64]bool, error)
+	FindGroupByKey(ctx context.Context, key string) (domain.Group, []domain.Hold, error)
 	GroupHoldIDs(ctx context.Context, groupIDs []uuid.UUID) ([]uuid.UUID, error)
 	ExpireHoldsBatch(ctx context.Context, now time.Time, limit int) ([]ReleasedHold, error)
 	ExpireOrders(ctx context.Context, now time.Time) (int64, error)
@@ -226,24 +225,16 @@ func (s *Service) CreateGroupHold(ctx context.Context, in api.CreateGroupHoldInp
 
 	group := domain.Group{ID: uuid.New(), EventID: in.EventID, SectorID: in.SectorID, UserID: in.UserID, N: in.N,
 		IdempotencyKey: in.IdempotencyKey, CreatedAt: s.now()}
+	layout, err := s.catalog.SectorLayout(ctx, in.SectorID)
+	if err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if layout.VenueID != ev.VenueID {
+		return api.GroupHold{}, false, api.ErrSeatNotInEvent
+	}
+	seats := layout.Seats
 	for attempt := 1; attempt <= maxGroupAttempts; attempt++ {
-		seats, err := s.store.SectorSeats(ctx, in.SectorID)
-		if err != nil {
-			return api.GroupHold{}, false, err
-		}
-		if len(seats) == 0 {
-			return api.GroupHold{}, false, catalogapi.ErrSectorNotFound
-		}
-		if attempt == 1 {
-			seat, err := s.catalog.GetSeat(ctx, seats[0].ID)
-			if err != nil {
-				return api.GroupHold{}, false, err
-			}
-			if seat.VenueID != ev.VenueID {
-				return api.GroupHold{}, false, api.ErrSeatNotInEvent
-			}
-		}
-		taken, err := s.store.SectorTakenSeats(ctx, in.EventID, in.SectorID)
+		taken, err := s.store.SectorTakenSeats(ctx, in.EventID, layout.MinID, layout.MaxID)
 		if err != nil {
 			return api.GroupHold{}, false, err
 		}
@@ -294,7 +285,7 @@ func (s *Service) CreateGroupHold(ctx context.Context, in api.CreateGroupHoldInp
 
 // findGroup — группа по Idempotency-Key; ok=false — такой группы нет.
 func (s *Service) findGroup(ctx context.Context, in api.CreateGroupHoldInput) (api.GroupHold, bool, error) {
-	g, holds, row, err := s.store.FindGroupByKey(ctx, in.IdempotencyKey)
+	g, holds, err := s.store.FindGroupByKey(ctx, in.IdempotencyKey)
 	if errors.Is(err, api.ErrHoldNotFound) {
 		return api.GroupHold{}, false, nil
 	}
@@ -304,7 +295,14 @@ func (s *Service) findGroup(ctx context.Context, in api.CreateGroupHoldInput) (a
 	if g.UserID != in.UserID || g.EventID != in.EventID || g.SectorID != in.SectorID || g.N != in.N {
 		return api.GroupHold{}, false, api.ErrIdempotencyConflict
 	}
-	return groupToAPI(g, holds, row), true, nil
+	layout, err := s.catalog.SectorLayout(ctx, g.SectorID)
+	if err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if len(holds) != g.N {
+		return api.GroupHold{}, false, api.ErrGroupPartial
+	}
+	return groupToAPI(g, holds, rowOf(layout.Seats, holds[0].SeatID)), true, nil
 }
 
 func groupToAPI(g domain.Group, holds []domain.Hold, row int) api.GroupHold {

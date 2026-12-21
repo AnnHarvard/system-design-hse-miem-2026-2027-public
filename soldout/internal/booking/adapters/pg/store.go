@@ -108,32 +108,12 @@ func (q *queries) InsertHold(ctx context.Context, h domain.Hold) error {
 	return nil
 }
 
-// SectorSeats — все места сектора (V3: поиск смежного отрезка).
-func (q *queries) SectorSeats(ctx context.Context, sectorID uuid.UUID) ([]domain.SeatPos, error) {
-	rows, err := q.db.Query(ctx, "/* booking.sector_seats */ SELECT id, row_no, seat_no FROM seats WHERE sector_id = $1", sectorID)
-	if err != nil {
-		return nil, fmt.Errorf("booking/pg: sector seats: %w", err)
-	}
-	defer rows.Close()
-	var out []domain.SeatPos
-	for rows.Next() {
-		var p domain.SeatPos
-		if err := rows.Scan(&p.ID, &p.RowNo, &p.No); err != nil {
-			return nil, fmt.Errorf("booking/pg: scan seat: %w", err)
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
-}
-
-// SectorTakenSeats — занятые места сектора: active и confirmed hold'ы и выпущенные билеты.
-func (q *queries) SectorTakenSeats(ctx context.Context, eventID, sectorID uuid.UUID) (map[int64]bool, error) {
+// SectorTakenSeats читает актуальные брони. Как и в SeatSold, проданное место
+// остаётся confirmed. Лишние ID из разреженного диапазона игнорирует FindAdjacent.
+func (q *queries) SectorTakenSeats(ctx context.Context, eventID uuid.UUID, minID, maxID int64) (map[int64]bool, error) {
 	rows, err := q.db.Query(ctx, `/* booking.sector_taken_seats */
-		SELECT seat_id FROM holds
-		WHERE event_id = $1 AND status IN ('active', 'confirmed') AND seat_id IN (SELECT id FROM seats WHERE sector_id = $2)
-		UNION
-		SELECT seat_id FROM tickets
-		WHERE event_id = $1 AND seat_id IN (SELECT id FROM seats WHERE sector_id = $2)`, eventID, sectorID)
+ SELECT seat_id FROM holds WHERE event_id = $1 AND status IN ('active','confirmed')
+ AND seat_id BETWEEN $2 AND $3`, eventID, minID, maxID)
 	if err != nil {
 		return nil, fmt.Errorf("booking/pg: sector taken seats: %w", err)
 	}
@@ -230,29 +210,20 @@ func (q *queries) GroupHoldIDs(ctx context.Context, groupIDs []uuid.UUID) ([]uui
 	return out, rows.Err()
 }
 
-// FindGroupByKey — группа по Idempotency-Key, ее hold'ы и ряд; нет группы → ErrHoldNotFound.
-func (q *queries) FindGroupByKey(ctx context.Context, key string) (domain.Group, []domain.Hold, int, error) {
+// FindGroupByKey — группа по Idempotency-Key и её брони; нет группы → ErrHoldNotFound.
+func (q *queries) FindGroupByKey(ctx context.Context, key string) (domain.Group, []domain.Hold, error) {
 	var g domain.Group
 	err := q.db.QueryRow(ctx, `/* booking.get_group_by_key */
 		SELECT id, event_id, sector_id, user_id, n, idempotency_key, created_at FROM hold_groups WHERE idempotency_key = $1`, key).
 		Scan(&g.ID, &g.EventID, &g.SectorID, &g.UserID, &g.N, &g.IdempotencyKey, &g.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return g, nil, 0, api.ErrHoldNotFound
+		return g, nil, api.ErrHoldNotFound
 	}
 	if err != nil {
-		return g, nil, 0, fmt.Errorf("booking/pg: get group: %w", err)
+		return g, nil, fmt.Errorf("booking/pg: get group: %w", err)
 	}
 	holds, err := q.groupHolds(ctx, "booking.group_holds", "", g.ID)
-	if err != nil {
-		return g, nil, 0, err
-	}
-	row := 0
-	if len(holds) > 0 {
-		if err := q.db.QueryRow(ctx, "/* booking.seat_row */ SELECT row_no FROM seats WHERE id = $1", holds[0].SeatID).Scan(&row); err != nil {
-			return g, nil, 0, fmt.Errorf("booking/pg: seat row: %w", err)
-		}
-	}
-	return g, holds, row, nil
+	return g, holds, err
 }
 
 const holdCols = "id, event_id, seat_id, user_id, status, expires_at, created_at, group_id"

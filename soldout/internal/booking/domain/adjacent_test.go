@@ -103,3 +103,13 @@ func TestNewGroupHolds(t *testing.T) {
 		t.Fatalf("неверные hold'ы группы: %+v", hs)
 	}
 }
+
+func TestFindAdjacent_SparseIDsAndRowBoundary(t *testing.T) {
+	seats := []SeatPos{{ID: 90, RowNo: 1, No: 1}, {ID: 7, RowNo: 2, No: 2}, {ID: 25, RowNo: 2, No: 3}}
+	if got := FindAdjacent(seats, taken(42), 2, 1); !reflect.DeepEqual(got, []int64{7, 25}) {
+		t.Fatalf("поиск должен учитывать ряд и номер места независимо от ID: %v", got)
+	}
+	if got := FindAdjacent(seats, taken(25), 2, 1); got != nil {
+		t.Fatalf("бронь пересекает границу ряда: %v", got)
+	}
+}

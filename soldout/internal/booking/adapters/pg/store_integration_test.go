@@ -146,6 +146,13 @@ func (f fakeCatalog) GetEvent(_ context.Context, id uuid.UUID) (catalogapi.Event
 func (f fakeCatalog) GetSeat(_ context.Context, seatID int64) (catalogapi.Seat, error) {
 	return catalogapi.Seat{ID: seatID, VenueID: f.venueID}, nil
 }
+func (f fakeCatalog) SectorLayout(_ context.Context, _ uuid.UUID) (catalogapi.SectorLayout, error) {
+	layout := catalogapi.SectorLayout{VenueID: f.venueID, MinID: 1, MaxID: 1000}
+	for i := 0; i < 1000; i++ {
+		layout.Seats = append(layout.Seats, catalogapi.SeatPos{ID: int64(i + 1), RowNo: i/50 + 1, No: i%50 + 1})
+	}
+	return layout, nil
+}
 func (f fakeCatalog) SeatMap(context.Context, uuid.UUID) (catalogapi.SeatMap, error) {
 	return catalogapi.SeatMap{}, nil
 }
