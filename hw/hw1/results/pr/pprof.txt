@@ -1,0 +1,39 @@
+File: soldout
+Build ID: a1e67cbb22a6ea1cf300a85da7bb140c84326922
+Type: cpu
+Time: 2026-12-21 15:58:18 MSK
+Duration: 20s, Total samples = 3.63s (18.15%)
+Showing nodes accounting for 2.38s, 65.56% of 3.63s total
+Dropped 231 nodes (cum <= 0.02s)
+Showing top 30 nodes out of 427
+      flat  flat%   sum%        cum   cum%
+     1.43s 39.39% 39.39%      1.43s 39.39%  internal/runtime/syscall/linux.Syscall6
+     0.18s  4.96% 44.35%      0.18s  4.96%  runtime.futex
+     0.07s  1.93% 46.28%      0.07s  1.93%  runtime.nanotime (inline)
+     0.06s  1.65% 47.93%      0.06s  1.65%  time.now
+     0.05s  1.38% 49.31%      0.05s  1.38%  runtime.memclrNoHeapPointers
+     0.05s  1.38% 50.69%      0.25s  6.89%  runtime.netpoll
+     0.04s  1.10% 51.79%      0.04s  1.10%  internal/runtime/atomic.(*Uintptr).Swap
+     0.04s  1.10% 52.89%      0.50s 13.77%  runtime.findRunnable
+     0.03s  0.83% 53.72%      0.03s  0.83%  runtime.lock2
+     0.03s  0.83% 54.55%      0.03s  0.83%  runtime.write1
+     0.02s  0.55% 55.10%      0.02s  0.55%  context.value
+     0.02s  0.55% 55.65%      0.06s  1.65%  fmt.(*pp).printArg
+     0.02s  0.55% 56.20%      0.09s  2.48%  github.com/jackc/pgx/v5.(*baseRows).Scan
+     0.02s  0.55% 56.75%      0.02s  0.55%  github.com/jackc/pgx/v5/pgtype.(*Map).planScan
+     0.02s  0.55% 57.30%      0.04s  1.10%  github.com/prometheus/client_golang/prometheus.(*MetricVec).hashLabelValues
+     0.02s  0.55% 57.85%      0.02s  0.55%  github.com/prometheus/client_golang/prometheus.validateLabelValues
+     0.02s  0.55% 58.40%      0.11s  3.03%  go.opentelemetry.io/otel/sdk/trace.(*recordingSpan).End
+     0.02s  0.55% 58.95%      0.02s  0.55%  go.opentelemetry.io/otel/sdk/trace.dedupAttr
+     0.02s  0.55% 59.50%      0.02s  0.55%  google.golang.org/protobuf/internal/impl.sizeInt64
+     0.02s  0.55% 60.06%      0.03s  0.83%  internal/runtime/maps.MemHash64
+     0.02s  0.55% 60.61%      0.02s  0.55%  net.wrapSyscallError
+     0.02s  0.55% 61.16%      0.02s  0.55%  runtime.(*mcache).prepareForSweep
+     0.02s  0.55% 61.71%      0.02s  0.55%  runtime.(*mspan).writeHeapBitsSmall
+     0.02s  0.55% 62.26%      0.05s  1.38%  runtime.mallocgcSmallScanNoHeaderSC6
+     0.02s  0.55% 62.81%      0.04s  1.10%  runtime.mapaccess2_faststr
+     0.02s  0.55% 63.36%      0.02s  0.55%  runtime.memequal
+     0.02s  0.55% 63.91%      0.11s  3.03%  runtime.newobject
+     0.02s  0.55% 64.46%      0.02s  0.55%  runtime.procUnpin
+     0.02s  0.55% 65.01%      0.02s  0.55%  runtime.read
+     0.02s  0.55% 65.56%      0.02s  0.55%  runtime.readvarint (inline)

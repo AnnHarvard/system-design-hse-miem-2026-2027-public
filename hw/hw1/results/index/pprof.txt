@@ -1,0 +1,39 @@
+File: soldout
+Build ID: 855dc0d875ef473bb51ae83affa8e1df13b00f1e
+Type: cpu
+Time: 2026-12-21 15:49:40 MSK
+Duration: 20s, Total samples = 3.63s (18.15%)
+Showing nodes accounting for 2.23s, 61.43% of 3.63s total
+Dropped 271 nodes (cum <= 0.02s)
+Showing top 30 nodes out of 363
+      flat  flat%   sum%        cum   cum%
+     1.31s 36.09% 36.09%      1.31s 36.09%  internal/runtime/syscall/linux.Syscall6
+     0.11s  3.03% 39.12%      0.11s  3.03%  runtime.nanotime (inline)
+     0.06s  1.65% 40.77%      0.06s  1.65%  runtime.futex
+     0.05s  1.38% 42.15%      0.05s  1.38%  runtime.memclrNoHeapPointers
+     0.05s  1.38% 43.53%      0.05s  1.38%  runtime.memmove
+     0.05s  1.38% 44.90%      0.07s  1.93%  runtime.tryDeferToSpanScan
+     0.05s  1.38% 46.28%      0.06s  1.65%  time.now
+     0.04s  1.10% 47.38%      0.09s  2.48%  github.com/jackc/pgx/v5.(*baseRows).Scan
+     0.04s  1.10% 48.48%      0.04s  1.10%  runtime.releasem (inline)
+     0.03s  0.83% 49.31%      0.35s  9.64%  github.com/jackc/pgx/v5/pgconn.(*PgConn).receiveMessage
+     0.03s  0.83% 50.14%      0.20s  5.51%  github.com/nikolaysavelev/soldout/internal/booking/adapters/pg.(*queries).SectorSeats
+     0.03s  0.83% 50.96%      0.03s  0.83%  regexp/syntax.(*Inst).MatchRunePos
+     0.03s  0.83% 51.79%      0.03s  0.83%  runtime.nanotime1
+     0.03s  0.83% 52.62%      0.19s  5.23%  runtime.netpoll
+     0.02s  0.55% 53.17%      0.06s  1.65%  _.goready.func1
+     0.02s  0.55% 53.72%      0.02s  0.55%  context.value
+     0.02s  0.55% 54.27%      0.02s  0.55%  github.com/jackc/pgx/v5/pgproto3.(*DataRow).Decode
+     0.02s  0.55% 54.82%      0.18s  4.96%  github.com/jackc/pgx/v5/pgtype.(*Map).Encode
+     0.02s  0.55% 55.37%      0.18s  4.96%  github.com/nikolaysavelev/soldout/internal/booking/adapters/pg.(*queries).SectorTakenSeats
+     0.02s  0.55% 55.92%      0.12s  3.31%  github.com/nikolaysavelev/soldout/internal/booking/domain.FindAdjacent
+     0.02s  0.55% 56.47%      0.02s  0.55%  go.opentelemetry.io/otel/internal/global.(*sfHistogram).Enabled
+     0.02s  0.55% 57.02%      0.02s  0.55%  go.opentelemetry.io/otel/sdk/trace.(*recordingSpan).SetAttributes
+     0.02s  0.55% 57.58%      0.05s  1.38%  go.opentelemetry.io/otel/sdk/trace.(*tracer).newSpan
+     0.02s  0.55% 58.13%      0.05s  1.38%  google.golang.org/protobuf/internal/impl.(*MessageInfo).sizePointer
+     0.02s  0.55% 58.68%      0.02s  0.55%  google.golang.org/protobuf/internal/impl.sizeBytesNoZero
+     0.02s  0.55% 59.23%      0.02s  0.55%  internal/bytealg.IndexByteString
+     0.02s  0.55% 59.78%      0.06s  1.65%  regexp.(*Regexp).tryBacktrack
+     0.02s  0.55% 60.33%      0.02s  0.55%  runtime.(*gcControllerState).update
+     0.02s  0.55% 60.88%      0.02s  0.55%  runtime.(*pollDesc).setEventErr
+     0.02s  0.55% 61.43%      0.02s  0.55%  runtime.cheaprand

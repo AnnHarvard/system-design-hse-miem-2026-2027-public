@@ -1,0 +1,39 @@
+File: soldout
+Build ID: e8ecf885160aa652579265f0fbe854a8baa110dd
+Type: cpu
+Time: 2026-12-21 15:47:20 MSK
+Duration: 20s, Total samples = 3.67s (18.35%)
+Showing nodes accounting for 2.43s, 66.21% of 3.67s total
+Dropped 239 nodes (cum <= 0.02s)
+Showing top 30 nodes out of 361
+      flat  flat%   sum%        cum   cum%
+     1.49s 40.60% 40.60%      1.49s 40.60%  internal/runtime/syscall/linux.Syscall6
+     0.09s  2.45% 43.05%      0.09s  2.45%  runtime.nanotime
+     0.07s  1.91% 44.96%      0.07s  1.91%  runtime.futex
+     0.07s  1.91% 46.87%      0.07s  1.91%  runtime.memclrNoHeapPointers
+     0.05s  1.36% 48.23%      0.34s  9.26%  runtime.mallocgc
+     0.05s  1.36% 49.59%      0.26s  7.08%  runtime.netpoll
+     0.04s  1.09% 50.68%      0.27s  7.36%  github.com/jackc/pgx/v5/pgconn.(*PgConn).receiveMessage
+     0.04s  1.09% 51.77%      0.08s  2.18%  runtime.scanObject
+     0.03s  0.82% 52.59%      0.04s  1.09%  github.com/jackc/pgx/v5/pgtype.(*Map).planScan
+     0.03s  0.82% 53.41%      0.07s  1.91%  go.opentelemetry.io/otel/sdk/trace.(*recordingSpan).SetAttributes
+     0.03s  0.82% 54.22%      0.03s  0.82%  internal/runtime/maps.(*Map).getWithoutKeySmallFastStr
+     0.03s  0.82% 55.04%      0.03s  0.82%  runtime.(*mspan).writeHeapBitsSmall
+     0.03s  0.82% 55.86%      0.10s  2.72%  runtime.mallocgcSmallScanNoHeader
+     0.03s  0.82% 56.68%      0.03s  0.82%  runtime.mapaccess2_fast32
+     0.03s  0.82% 57.49%      0.06s  1.63%  runtime.scanObjectsSmall
+     0.03s  0.82% 58.31%      0.03s  0.82%  runtime.typePointers.next
+     0.03s  0.82% 59.13%      0.03s  0.82%  runtime.write1
+     0.02s  0.54% 59.67%      0.31s  8.45%  github.com/jackc/pgx/v5/pgproto3.(*Frontend).Receive
+     0.02s  0.54% 60.22%      0.28s  7.63%  github.com/jackc/pgx/v5/pgproto3.(*chunkReader).Next
+     0.02s  0.54% 60.76%      0.02s  0.54%  github.com/jackc/pgx/v5/pgtype.TryWrapArrayEncodePlan
+     0.02s  0.54% 61.31%      0.19s  5.18%  github.com/nikolaysavelev/soldout/internal/booking/adapters/pg.(*queries).SectorSeats
+     0.02s  0.54% 61.85%      0.03s  0.82%  go.opentelemetry.io/otel/exporters/otlp/otlptrace/internal/tracetransform.Value
+     0.02s  0.54% 62.40%      0.02s  0.54%  internal/runtime/atomic.(*Uintptr).CompareAndSwap
+     0.02s  0.54% 62.94%      0.02s  0.54%  internal/runtime/atomic.(*Uintptr).Swap (inline)
+     0.02s  0.54% 63.49%      0.03s  0.82%  regexp.(*Regexp).tryBacktrack
+     0.02s  0.54% 64.03%      0.02s  0.54%  runtime.(*m).clearAllpSnapshot
+     0.02s  0.54% 64.58%      0.03s  0.82%  runtime.chanrecv
+     0.02s  0.54% 65.12%      0.12s  3.27%  runtime.growslice
+     0.02s  0.54% 65.67%      0.02s  0.54%  runtime.mallocgcSmallNoScanSC3
+     0.02s  0.54% 66.21%      0.03s  0.82%  runtime.mallocgcSmallScanNoHeaderSC3

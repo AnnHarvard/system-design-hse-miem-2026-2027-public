@@ -1,0 +1,5 @@
+--- FAIL: TestConcurrentGroupAndSingleLimit (1.49s)
+    store_integration_test.go:435: при лимите 4 у одного покупателя 18 мест
+FAIL
+FAIL	github.com/nikolaysavelev/soldout/internal/booking/adapters/pg	2.285s
+FAIL

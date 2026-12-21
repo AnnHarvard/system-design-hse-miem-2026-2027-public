@@ -1,0 +1,13 @@
+ calls | total_ms | mean_ms |  rows  | hit_pct |                                                query
+-------+----------+---------+--------+---------+------------------------------------------------------------------------------------------------------
+ 18004 |   6138.9 |    0.34 |  18004 |   100.0 | /* catalog.bump_sector_version */ INSERT INTO catalog_sector_version (event_id, sector_id, version,
+  2386 |    289.1 |    0.12 |   7157 |   100.0 | /* booking.insert_group_holds */ INSERT INTO holds (id, event_id, seat_id, user_id, status, expires_
+  9002 |    188.7 |    0.02 |   9002 |   100.0 | /* booking.update_hold */ UPDATE holds SET status = $2, expires_at = $3 WHERE id = $1
+  9904 |    179.0 |    0.02 |   9904 |   100.0 | /* catalog.projection_upsert */ INSERT INTO catalog_seat_state (event_id, seat_id, sector_id, state,
+ 18004 |    126.5 |    0.01 |  18004 |   100.0 | /* catalog.seat_sector */ SELECT sector_id FROM seats WHERE id = $1
+  3001 |    117.7 |    0.04 | 677306 |   100.0 | /* booking.sector_taken_seats */ SELECT seat_id FROM holds WHERE event_id = $1 AND status IN ($4,$5)
+   615 |    101.3 |    0.16 |   1845 |   100.0 | /* booking.insert_group_holds */ INSERT INTO holds (id, event_id, seat_id, user_id, status, expires_
+  8100 |     60.9 |    0.01 |   8100 |   100.0 | /* catalog.projection_delete */ DELETE FROM catalog_seat_state WHERE event_id = $1 AND seat_id = $2
+  3001 |     45.6 |    0.02 |   3001 |   100.0 | /* queue.insert_admission */ INSERT INTO admissions (token, event_id, user_id, issued_at, expires_at
+  2700 |     45.3 |    0.02 |   8100 |   100.0 | /* booking.group_holds_for_update */ SELECT id, event_id, seat_id, user_id, status, expires_at, crea
+(10 rows)

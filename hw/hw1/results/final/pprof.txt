@@ -1,0 +1,39 @@
+File: soldout
+Build ID: 608ace6ea5f874bc45ea24f9cc8790fa703b802a
+Type: cpu
+Time: 2026-12-21 15:54:36 MSK
+Duration: 20s, Total samples = 3.45s (17.25%)
+Showing nodes accounting for 2.49s, 72.17% of 3.45s total
+Dropped 226 nodes (cum <= 0.02s)
+Showing top 30 nodes out of 332
+      flat  flat%   sum%        cum   cum%
+     1.53s 44.35% 44.35%      1.53s 44.35%  internal/runtime/syscall/linux.Syscall6
+     0.13s  3.77% 48.12%      0.13s  3.77%  runtime.nanotime (inline)
+     0.10s  2.90% 51.01%      0.10s  2.90%  runtime.futex
+     0.05s  1.45% 52.46%      0.08s  2.32%  google.golang.org/protobuf/internal/impl.(*MessageInfo).sizePointerSlow
+     0.05s  1.45% 53.91%      0.05s  1.45%  regexp/syntax.(*Inst).MatchRunePos
+     0.05s  1.45% 55.36%      0.05s  1.45%  runtime.write1
+     0.04s  1.16% 56.52%      0.04s  1.16%  context.(*valueCtx).Done
+     0.04s  1.16% 57.68%      0.04s  1.16%  go.opentelemetry.io/otel/sdk/trace.(*recordingSpan).SetAttributes
+     0.04s  1.16% 58.84%      0.42s 12.17%  runtime.findRunnable
+     0.03s  0.87% 59.71%      0.10s  2.90%  regexp.(*Regexp).tryBacktrack
+     0.03s  0.87% 60.58%      0.03s  0.87%  runtime.exitsyscall
+     0.03s  0.87% 61.45%      0.23s  6.67%  runtime.netpoll
+     0.03s  0.87% 62.32%      0.03s  0.87%  time.now
+     0.02s  0.58% 62.90%      0.03s  0.87%  context.parentCancelCtx
+     0.02s  0.58% 63.48%      0.02s  0.58%  encoding/hex.Encode (inline)
+     0.02s  0.58% 64.06%      0.02s  0.58%  encoding/json/v2.makeFloatArshaler.func1
+     0.02s  0.58% 64.64%      0.73s 21.16%  github.com/jackc/pgx/v5.(*Conn).Query
+     0.02s  0.58% 65.22%      0.72s 20.87%  github.com/jackc/pgx/v5.(*Conn).exec
+     0.02s  0.58% 65.80%      0.02s  0.58%  github.com/jackc/pgx/v5.(*baseRows).Scan
+     0.02s  0.58% 66.38%      0.27s  7.83%  github.com/jackc/pgx/v5/pgproto3.(*Frontend).Receive
+     0.02s  0.58% 66.96%      0.02s  0.58%  github.com/jackc/pgx/v5/pgtype.TryWrapBuiltinTypeEncodePlan
+     0.02s  0.58% 67.54%         1s 28.99%  github.com/nikolaysavelev/soldout/internal/catalog/app.(*Service).HandleSeatState
+     0.02s  0.58% 68.12%      0.02s  0.58%  internal/bytealg.IndexByteString
+     0.02s  0.58% 68.70%      0.02s  0.58%  internal/runtime/maps.(*groupReference).key (inline)
+     0.02s  0.58% 69.28%      0.02s  0.58%  runtime.ifaceeq
+     0.02s  0.58% 69.86%      0.02s  0.58%  runtime.mallocgcSmallScanNoHeaderSC5
+     0.02s  0.58% 70.43%      0.02s  0.58%  runtime.releasem (inline)
+     0.02s  0.58% 71.01%      0.03s  0.87%  runtime.scanObject
+     0.02s  0.58% 71.59%      0.02s  0.58%  runtime.tryDeferToSpanScan
+     0.02s  0.58% 72.17%      0.03s  0.87%  strconv.appendQuotedWith
