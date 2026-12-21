@@ -28,6 +28,11 @@ type Tx interface {
 	CountUserHolds(ctx context.Context, eventID, userID uuid.UUID) (int, error)
 	SeatSold(ctx context.Context, eventID uuid.UUID, seatID int64) (bool, error)
 	InsertHold(ctx context.Context, h domain.Hold) error
+	// HW1, V3: групповой hold.
+	InsertGroup(ctx context.Context, g domain.Group) error
+	InsertHoldsSkipTaken(ctx context.Context, holds []domain.Hold) (int, error) // сколько hold'ов вставлено; занятые места пропускаются
+	GroupHoldsForUpdate(ctx context.Context, groupID uuid.UUID) ([]domain.Hold, error)
+	GroupHoldIDs(ctx context.Context, groupIDs []uuid.UUID) ([]uuid.UUID, error)
 	GetHoldsForUpdate(ctx context.Context, ids []uuid.UUID) ([]domain.Hold, error)
 	UpdateHold(ctx context.Context, h domain.Hold) error
 	HoldsInOpenOrders(ctx context.Context, ids []uuid.UUID) (bool, error)
@@ -47,6 +52,9 @@ type Store interface {
 	ListUserOrders(ctx context.Context, userID uuid.UUID) ([]domain.Order, error)
 	SeatStates(ctx context.Context, eventID uuid.UUID) (map[int64]api.SeatState, error)
 	SoldCount(ctx context.Context, eventID uuid.UUID) (int, error)
+	SectorTakenSeats(ctx context.Context, eventID uuid.UUID, minID, maxID int64) (map[int64]bool, error)
+	FindGroupByKey(ctx context.Context, key string) (domain.Group, []domain.Hold, error)
+	GroupHoldIDs(ctx context.Context, groupIDs []uuid.UUID) ([]uuid.UUID, error)
 	ExpireHoldsBatch(ctx context.Context, now time.Time, limit int) ([]ReleasedHold, error)
 	ExpireOrders(ctx context.Context, now time.Time) (int64, error)
 	CountActiveHolds(ctx context.Context) (int64, error)
@@ -164,6 +172,9 @@ func (s *Service) ReleaseHold(ctx context.Context, holdID uuid.UUID) error {
 			return api.ErrHoldNotFound
 		}
 		h := holds[0]
+		if h.GroupID != nil {
+			return fmt.Errorf("%w: снимите группу %s через DELETE /v1/holds/group/{group_id}", api.ErrGroupPartial, *h.GroupID)
+		}
 		if err := h.Release(); err != nil {
 			return err
 		}
@@ -174,6 +185,216 @@ func (s *Service) ReleaseHold(ctx context.Context, holdID uuid.UUID) error {
 		return err
 	}
 	s.publishSeat(ctx, released.EventID, released.SeatID, api.SeatStateFree, released.ID)
+	return nil
+}
+
+// maxGroupAttempts — сколько раз CreateGroupHold ищет отрезок заново, если его места заняли конкуренты.
+const maxGroupAttempts = 5
+
+// errSegmentTaken — найденный отрезок заняли между поиском и вставкой: транзакция откатывается, поиск повторяется.
+var errSegmentTaken = errors.New("booking: отрезок занят конкурентом")
+
+// CreateGroupHold — POST /v1/holds/group (V3): N смежных мест одного ряда сектора атомарно, при неудаче ничего.
+// Повтор с тем же Idempotency-Key возвращает ту же группу.
+func (s *Service) CreateGroupHold(ctx context.Context, in api.CreateGroupHoldInput) (api.GroupHold, bool, error) {
+	if in.EventID == uuid.Nil || in.SectorID == uuid.Nil || in.UserID == uuid.Nil {
+		return api.GroupHold{}, false, fmt.Errorf("%w: event_id, sector_id и user_id обязательны", api.ErrValidation)
+	}
+	if err := domain.ValidateGroupSize(in.N); err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if in.IdempotencyKey == "" {
+		return api.GroupHold{}, false, fmt.Errorf("%w: заголовок Idempotency-Key обязателен", api.ErrValidation)
+	}
+	ev, err := s.catalog.GetEvent(ctx, in.EventID)
+	if err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if ev.SalesState != catalogapi.SalesOpen {
+		return api.GroupHold{}, false, fmt.Errorf("%w: состояние %s", api.ErrSalesClosed, ev.SalesState)
+	}
+	if err := s.queue.Validate(ctx, in.AdmissionToken, in.EventID, in.UserID); err != nil {
+		if errors.Is(err, queueapi.ErrAdmissionInvalid) {
+			return api.GroupHold{}, false, fmt.Errorf("%w: %v", api.ErrAdmissionRequired, err)
+		}
+		return api.GroupHold{}, false, err
+	}
+
+	if in.PreferRow < 0 {
+		return api.GroupHold{}, false, fmt.Errorf("%w: неверный ряд", api.ErrValidation)
+	}
+	if in.PreferRow == 0 {
+		in.PreferRow = 1
+	}
+	if existing, ok, err := s.findGroup(ctx, in); err != nil || ok {
+		return existing, false, err
+	}
+	group := domain.Group{PreferRow: in.PreferRow, ID: uuid.New(), EventID: in.EventID, SectorID: in.SectorID, UserID: in.UserID, N: in.N,
+		IdempotencyKey: in.IdempotencyKey, CreatedAt: s.now()}
+	layout, err := s.catalog.SectorLayout(ctx, in.SectorID)
+	if err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if layout.VenueID != ev.VenueID {
+		return api.GroupHold{}, false, api.ErrSeatNotInEvent
+	}
+	seats := layout.Seats
+	for attempt := 1; attempt <= maxGroupAttempts; attempt++ {
+		taken, err := s.store.SectorTakenSeats(ctx, in.EventID, layout.MinID, layout.MaxID)
+		if err != nil {
+			return api.GroupHold{}, false, err
+		}
+		seatIDs := domain.FindAdjacent(seats, taken, in.N, in.PreferRow)
+		if seatIDs == nil {
+			// Параллельный запрос с тем же ключом мог забрать последний отрезок.
+			if existing, ok, err := s.findGroup(ctx, in); err != nil || ok {
+				return existing, false, err
+			}
+			return api.GroupHold{}, false, api.ErrNoAdjacentSeats
+		}
+		holds := domain.NewGroupHolds(group, seatIDs, s.now(), s.opts.HoldTTL)
+		err = s.store.InTx(ctx, func(tx Tx) error {
+			// Конфликт ключа проверяем до лимита, чтобы параллельный повтор получил исходную группу.
+			if err := tx.InsertGroup(ctx, group); err != nil {
+				return err
+			}
+			n, err := tx.CountUserHolds(ctx, in.EventID, in.UserID)
+			if err != nil {
+				return err
+			}
+			if !domain.CanHoldGroup(n, in.N) {
+				return fmt.Errorf("%w: уже %d, в группе %d", api.ErrHoldLimit, n, in.N)
+			}
+			inserted, err := tx.InsertHoldsSkipTaken(ctx, holds)
+			if err != nil {
+				return err
+			}
+			if inserted < len(holds) {
+				return errSegmentTaken
+			}
+			return nil
+		})
+		switch {
+		case errors.Is(err, errSegmentTaken):
+			continue
+		case errors.Is(err, api.ErrIdempotencyConflict):
+			// гонка двух одинаковых запросов: второй получает уже созданную группу
+			if existing, ok, err2 := s.findGroup(ctx, in); err2 == nil && ok {
+				return existing, false, nil
+			}
+			return api.GroupHold{}, false, err
+		case err != nil:
+			return api.GroupHold{}, false, err
+		}
+		for _, h := range holds {
+			s.publishSeat(ctx, h.EventID, h.SeatID, api.SeatStateHeld, h.ID)
+		}
+		return groupToAPI(group, holds, rowOf(seats, seatIDs[0])), true, nil
+	}
+	return api.GroupHold{}, false, fmt.Errorf("%w: отрезки заняты конкурентами %d раз подряд", api.ErrNoAdjacentSeats, maxGroupAttempts)
+}
+
+// findGroup — группа по Idempotency-Key; ok=false — такой группы нет.
+func (s *Service) findGroup(ctx context.Context, in api.CreateGroupHoldInput) (api.GroupHold, bool, error) {
+	g, holds, err := s.store.FindGroupByKey(ctx, in.IdempotencyKey)
+	if errors.Is(err, api.ErrHoldNotFound) {
+		return api.GroupHold{}, false, nil
+	}
+	if err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if g.UserID != in.UserID || g.EventID != in.EventID || g.SectorID != in.SectorID || g.N != in.N || g.PreferRow != in.PreferRow {
+		return api.GroupHold{}, false, api.ErrIdempotencyConflict
+	}
+	layout, err := s.catalog.SectorLayout(ctx, g.SectorID)
+	if err != nil {
+		return api.GroupHold{}, false, err
+	}
+	if len(holds) != g.N {
+		return api.GroupHold{}, false, api.ErrGroupPartial
+	}
+	return groupToAPI(g, holds, rowOf(layout.Seats, holds[0].SeatID)), true, nil
+}
+
+func groupToAPI(g domain.Group, holds []domain.Hold, row int) api.GroupHold {
+	out := api.GroupHold{ID: g.ID, EventID: g.EventID, SectorID: g.SectorID, UserID: g.UserID, RowNo: row}
+	for _, h := range holds {
+		out.Holds = append(out.Holds, h.ToAPI())
+		out.ExpiresAt = h.ExpiresAt
+	}
+	return out
+}
+
+func rowOf(seats []domain.SeatPos, seatID int64) int {
+	for _, s := range seats {
+		if s.ID == seatID {
+			return s.RowNo
+		}
+	}
+	return 0
+}
+
+// ReleaseGroup — DELETE /v1/holds/group/{group_id}: снять все active hold'ы группы.
+func (s *Service) ReleaseGroup(ctx context.Context, groupID uuid.UUID) error {
+	var released []domain.Hold
+	err := s.store.InTx(ctx, func(tx Tx) error {
+		holds, err := tx.GroupHoldsForUpdate(ctx, groupID)
+		if err != nil {
+			return err
+		}
+		if len(holds) == 0 {
+			return api.ErrHoldNotFound
+		}
+		for i := range holds {
+			if holds[i].Status != api.HoldActive {
+				continue
+			}
+			if err := holds[i].Release(); err != nil {
+				return err
+			}
+			if err := tx.UpdateHold(ctx, holds[i]); err != nil {
+				return err
+			}
+			released = append(released, holds[i])
+		}
+		if len(released) == 0 {
+			return fmt.Errorf("%w: в группе %s нет активных hold'ов", api.ErrHoldNotActive, groupID)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, h := range released {
+		s.publishSeat(ctx, h.EventID, h.SeatID, api.SeatStateFree, h.ID)
+	}
+	return nil
+}
+
+// requireWholeGroups — заказ не может взять часть группы: иначе остаток истечет отдельно и группа станет частичной.
+func requireWholeGroups(ctx context.Context, tx Tx, holds []domain.Hold) error {
+	inOrder := map[uuid.UUID]bool{}
+	var groups []uuid.UUID
+	seen := map[uuid.UUID]bool{}
+	for _, h := range holds {
+		inOrder[h.ID] = true
+		if h.GroupID != nil && !seen[*h.GroupID] {
+			seen[*h.GroupID] = true
+			groups = append(groups, *h.GroupID)
+		}
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	members, err := tx.GroupHoldIDs(ctx, groups)
+	if err != nil {
+		return err
+	}
+	for _, id := range members {
+		if !inOrder[id] {
+			return fmt.Errorf("%w: в заказе нет hold %s из той же группы", api.ErrGroupPartial, id)
+		}
+	}
 	return nil
 }
 
@@ -191,8 +412,21 @@ func (s *Service) CreateOrder(ctx context.Context, in api.CreateOrderInput) (api
 	if in.IdempotencyKey == "" {
 		return api.Order{}, false, fmt.Errorf("%w: заголовок Idempotency-Key обязателен", api.ErrValidation)
 	}
+	if in.GroupID != uuid.Nil {
+		if len(in.HoldIDs) > 0 {
+			return api.Order{}, false, fmt.Errorf("%w: укажите либо hold_ids, либо group_id", api.ErrValidation)
+		}
+		ids, err := s.store.GroupHoldIDs(ctx, []uuid.UUID{in.GroupID})
+		if err != nil {
+			return api.Order{}, false, err
+		}
+		if len(ids) == 0 {
+			return api.Order{}, false, api.ErrHoldNotFound
+		}
+		in.HoldIDs = ids
+	}
 	if in.UserID == uuid.Nil || len(in.HoldIDs) == 0 {
-		return api.Order{}, false, fmt.Errorf("%w: user_id и hold_ids обязательны", api.ErrValidation)
+		return api.Order{}, false, fmt.Errorf("%w: user_id и hold_ids (или group_id) обязательны", api.ErrValidation)
 	}
 	if existing, err := s.store.FindOrderByIdempotencyKey(ctx, in.IdempotencyKey); err == nil {
 		if existing.UserID != in.UserID || !sameIDs(existing.HoldIDs, in.HoldIDs) {
@@ -214,6 +448,9 @@ func (s *Service) CreateOrder(ctx context.Context, in api.CreateOrderInput) (api
 		}
 		order, err = domain.NewOrder(holds, in.UserID, in.IdempotencyKey, s.opts.TicketPriceMinor, s.now())
 		if err != nil {
+			return err
+		}
+		if err := requireWholeGroups(ctx, tx, holds); err != nil {
 			return err
 		}
 		busy, err := tx.HoldsInOpenOrders(ctx, order.HoldIDs)
