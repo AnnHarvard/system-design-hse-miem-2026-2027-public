@@ -27,6 +27,7 @@ type Group struct {
 	SectorID       uuid.UUID
 	UserID         uuid.UUID
 	N              int
+	PreferRow      int
 	IdempotencyKey string
 	CreatedAt      time.Time
 }

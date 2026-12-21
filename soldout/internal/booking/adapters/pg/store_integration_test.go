@@ -289,6 +289,21 @@ func TestGroupHold_AdjacentSegments(t *testing.T) {
 	if err != nil || created || g2.ID != g1.ID || len(g2.Holds) != 2 {
 		t.Fatalf("повтор должен вернуть ту же группу: %+v %v %v", g2, created, err)
 	}
+	invalid := first
+	invalid.AdmissionToken = ""
+	if _, _, err := svc.CreateGroupHold(ctx, invalid); !errors.Is(err, api.ErrAdmissionRequired) {
+		t.Fatalf("повтор без допуска: %v", err)
+	}
+	changed := first
+	changed.PreferRow = 2
+	if _, _, err := svc.CreateGroupHold(ctx, changed); !errors.Is(err, api.ErrIdempotencyConflict) {
+		t.Fatalf("повтор с другим рядом: %v", err)
+	}
+	implicit := first
+	implicit.PreferRow = 0
+	if g, created, err := svc.CreateGroupHold(ctx, implicit); err != nil || created || g.ID != g1.ID {
+		t.Fatalf("ряд по умолчанию: %v", err)
+	}
 	other := first
 	other.N = 3
 	if _, _, err := svc.CreateGroupHold(ctx, other); !errors.Is(err, api.ErrIdempotencyConflict) {
@@ -389,3 +404,49 @@ func (fakePayment) Charge(context.Context, api.ChargeRequest) (api.ChargeResult,
 type fakeTickets struct{}
 
 func (fakeTickets) Issue(context.Context, api.IssueRequest) error { return nil }
+
+// Разные ряды и разные одиночные места не конфликтуют по индексу места.
+// Задержка в тестовой БД расширяет окно между подсчётом и фиксацией записи.
+func TestConcurrentGroupAndSingleLimit(t *testing.T) {
+	if testing.Short() {
+		t.Skip("интеграционный тест: нужен Docker")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	pool := startPostgres(ctx, t)
+	_, err := pool.Exec(ctx, `/* test.delay */ CREATE FUNCTION slow_hold() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN PERFORM pg_sleep(0.05); RETURN NEW; END $$;
+ CREATE TRIGGER delay_hold BEFORE INSERT ON holds FOR EACH ROW EXECUTE FUNCTION slow_hold()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := uuid.MustParse("10000000-0000-4000-8000-000000000001")
+	venue := uuid.MustParse("20000000-0000-4000-8000-000000000001")
+	sector := uuid.MustParse("30000000-0000-4000-8000-0000000003e9")
+	user := uuid.New()
+	svc := app.New(bookingpg.New(pool), fakeCatalog{eventID: event, venueID: venue}, fakeQueue{}, fakePayment{}, fakeTickets{}, app.Options{}, slog.Default())
+	results := make(chan error, 12)
+	for i := 0; i < 12; i++ {
+		go func() {
+			if i%2 == 0 {
+				_, _, err := svc.CreateGroupHold(ctx, api.CreateGroupHoldInput{EventID: event, SectorID: sector, UserID: user, N: 2, PreferRow: i + 1, IdempotencyKey: uuid.NewString(), AdmissionToken: "ok"})
+				results <- err
+			} else {
+				_, err := svc.CreateHold(ctx, api.CreateHoldInput{EventID: event, SeatID: int64(900 + i), UserID: user, AdmissionToken: "ok"})
+				results <- err
+			}
+		}()
+	}
+	for range 12 {
+		if err := <-results; err != nil && !errors.Is(err, api.ErrHoldLimit) {
+			t.Errorf("неожиданная ошибка: %v", err)
+		}
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `/* test.limit */ SELECT count(*) FROM holds WHERE user_id=$1 AND event_id=$2 AND status='active'`, user, event).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 4 {
+		t.Fatalf("при лимите 4 у одного покупателя %d мест", n)
+	}
+}

@@ -206,9 +206,6 @@ func (s *Service) CreateGroupHold(ctx context.Context, in api.CreateGroupHoldInp
 	if in.IdempotencyKey == "" {
 		return api.GroupHold{}, false, fmt.Errorf("%w: заголовок Idempotency-Key обязателен", api.ErrValidation)
 	}
-	if existing, ok, err := s.findGroup(ctx, in); err != nil || ok {
-		return existing, false, err
-	}
 	ev, err := s.catalog.GetEvent(ctx, in.EventID)
 	if err != nil {
 		return api.GroupHold{}, false, err
@@ -223,7 +220,16 @@ func (s *Service) CreateGroupHold(ctx context.Context, in api.CreateGroupHoldInp
 		return api.GroupHold{}, false, err
 	}
 
-	group := domain.Group{ID: uuid.New(), EventID: in.EventID, SectorID: in.SectorID, UserID: in.UserID, N: in.N,
+	if in.PreferRow < 0 {
+		return api.GroupHold{}, false, fmt.Errorf("%w: неверный ряд", api.ErrValidation)
+	}
+	if in.PreferRow == 0 {
+		in.PreferRow = 1
+	}
+	if existing, ok, err := s.findGroup(ctx, in); err != nil || ok {
+		return existing, false, err
+	}
+	group := domain.Group{PreferRow: in.PreferRow, ID: uuid.New(), EventID: in.EventID, SectorID: in.SectorID, UserID: in.UserID, N: in.N,
 		IdempotencyKey: in.IdempotencyKey, CreatedAt: s.now()}
 	layout, err := s.catalog.SectorLayout(ctx, in.SectorID)
 	if err != nil {
@@ -240,19 +246,24 @@ func (s *Service) CreateGroupHold(ctx context.Context, in api.CreateGroupHoldInp
 		}
 		seatIDs := domain.FindAdjacent(seats, taken, in.N, in.PreferRow)
 		if seatIDs == nil {
+			// Параллельный запрос с тем же ключом мог забрать последний отрезок.
+			if existing, ok, err := s.findGroup(ctx, in); err != nil || ok {
+				return existing, false, err
+			}
 			return api.GroupHold{}, false, api.ErrNoAdjacentSeats
 		}
 		holds := domain.NewGroupHolds(group, seatIDs, s.now(), s.opts.HoldTTL)
 		err = s.store.InTx(ctx, func(tx Tx) error {
+			// Конфликт ключа проверяем до лимита, чтобы параллельный повтор получил исходную группу.
+			if err := tx.InsertGroup(ctx, group); err != nil {
+				return err
+			}
 			n, err := tx.CountUserHolds(ctx, in.EventID, in.UserID)
 			if err != nil {
 				return err
 			}
 			if !domain.CanHoldGroup(n, in.N) {
 				return fmt.Errorf("%w: уже %d, в группе %d", api.ErrHoldLimit, n, in.N)
-			}
-			if err := tx.InsertGroup(ctx, group); err != nil {
-				return err
 			}
 			inserted, err := tx.InsertHoldsSkipTaken(ctx, holds)
 			if err != nil {
@@ -292,7 +303,7 @@ func (s *Service) findGroup(ctx context.Context, in api.CreateGroupHoldInput) (a
 	if err != nil {
 		return api.GroupHold{}, false, err
 	}
-	if g.UserID != in.UserID || g.EventID != in.EventID || g.SectorID != in.SectorID || g.N != in.N {
+	if g.UserID != in.UserID || g.EventID != in.EventID || g.SectorID != in.SectorID || g.N != in.N || g.PreferRow != in.PreferRow {
 		return api.GroupHold{}, false, api.ErrIdempotencyConflict
 	}
 	layout, err := s.catalog.SectorLayout(ctx, g.SectorID)

@@ -64,9 +64,13 @@ type groupHoldRequest struct {
 }
 
 func (h *Handler) createGroupHold(w http.ResponseWriter, r *http.Request) {
-	var in groupHoldRequest
+	in := groupHoldRequest{PreferRow: 1}
 	if err := httpx.Decode(r, &in); err != nil {
 		httpx.WriteError(w, r, err)
+		return
+	}
+	if in.PreferRow < 1 {
+		httpx.WriteError(w, r, httpx.NewError(http.StatusUnprocessableEntity, "validation", "prefer_row должен быть положительным"))
 		return
 	}
 	otel.SetUser(r.Context(), in.UserID.String())

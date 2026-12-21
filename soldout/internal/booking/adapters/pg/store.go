@@ -71,6 +71,13 @@ func (q *queries) LockSeat(ctx context.Context, eventID uuid.UUID, seatID int64)
 
 // CountUserHolds — активные и подтверждённые hold пользователя на мероприятие (лимит FR-7).
 func (q *queries) CountUserHolds(ctx context.Context, eventID, userID uuid.UUID) (int, error) {
+	// Оба пути бронирования вызывают этот метод внутри транзакции. После ожидания
+	// отдельный SELECT в READ COMMITTED видит зафиксированные брони конкурента.
+	// Ключ bigint не пересекается с парой int в LockSeat.
+	if _, err := q.db.Exec(ctx, `/* booking.lock_user */
+ SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text || $2::uuid::text, 0))`, eventID, userID); err != nil {
+		return 0, fmt.Errorf("booking/pg: блокировка лимита покупателя: %w", err)
+	}
 	var n int
 	err := q.db.QueryRow(ctx, `/* booking.count_user_holds */
 		SELECT count(*) FROM holds WHERE event_id = $1 AND user_id = $2 AND status IN ('active', 'confirmed')`,
@@ -132,8 +139,8 @@ func (q *queries) SectorTakenSeats(ctx context.Context, eventID uuid.UUID, minID
 // InsertGroup — запись группы; дубль idempotency_key → ErrIdempotencyConflict.
 func (q *queries) InsertGroup(ctx context.Context, g domain.Group) error {
 	_, err := q.db.Exec(ctx, `/* booking.insert_group */
-		INSERT INTO hold_groups (id, event_id, sector_id, user_id, n, idempotency_key, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`, g.ID, g.EventID, g.SectorID, g.UserID, g.N, g.IdempotencyKey, g.CreatedAt)
+		INSERT INTO hold_groups (id, event_id, sector_id, user_id, n, idempotency_key, created_at, prefer_row)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, g.ID, g.EventID, g.SectorID, g.UserID, g.N, g.IdempotencyKey, g.CreatedAt, g.PreferRow)
 	if db.IsUniqueViolation(err, "hold_groups_idempotency_key_key") {
 		return api.ErrIdempotencyConflict
 	}
@@ -214,8 +221,8 @@ func (q *queries) GroupHoldIDs(ctx context.Context, groupIDs []uuid.UUID) ([]uui
 func (q *queries) FindGroupByKey(ctx context.Context, key string) (domain.Group, []domain.Hold, error) {
 	var g domain.Group
 	err := q.db.QueryRow(ctx, `/* booking.get_group_by_key */
-		SELECT id, event_id, sector_id, user_id, n, idempotency_key, created_at FROM hold_groups WHERE idempotency_key = $1`, key).
-		Scan(&g.ID, &g.EventID, &g.SectorID, &g.UserID, &g.N, &g.IdempotencyKey, &g.CreatedAt)
+		SELECT id, event_id, sector_id, user_id, n, idempotency_key, created_at, prefer_row FROM hold_groups WHERE idempotency_key = $1`, key).
+		Scan(&g.ID, &g.EventID, &g.SectorID, &g.UserID, &g.N, &g.IdempotencyKey, &g.CreatedAt, &g.PreferRow)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return g, nil, api.ErrHoldNotFound
 	}
