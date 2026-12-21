@@ -8,6 +8,8 @@
 //	I8  (HW1, V3) active и confirmed hold'ы группы лежат в одном ряду сектора группы и образуют непрерывный отрезок,
 //	    группы не удержаны частично
 //
+//	I9  состав, владелец, мероприятие, статус и срок группы согласованы во всех состояниях
+//
 // Выход: таблица; код возврата 1 при нарушении.
 package main
 
@@ -58,6 +60,15 @@ var invariants = []invariant{
 				OR count(DISTINCT s.row_no) > 1
 				OR max(s.seat_no) - min(s.seat_no) + 1 <> count(*)
 				OR count(DISTINCT s.seat_no) <> count(*)) bad`},
+	{"I9", "группа: N записей, общий владелец, мероприятие, статус и срок", `
+		SELECT count(*) FROM (
+			SELECT g.id FROM hold_groups g LEFT JOIN holds h ON h.group_id = g.id
+			GROUP BY g.id
+			HAVING count(h.id) <> g.n
+				OR bool_or(h.user_id <> g.user_id OR h.event_id <> g.event_id)
+				OR count(DISTINCT h.status) <> 1
+				OR count(DISTINCT h.expires_at) <> 1
+		) bad`},
 }
 
 var invariantI6 = invariant{"I6", "проекция карты (catalog_seat_state) совпадает с истиной (holds) — с занятия 2", `
