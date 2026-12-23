@@ -1,0 +1,30 @@
+                                                              QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12.36..12.37 rows=3 width=16) (actual time=0.023..0.023 rows=2 loops=1)
+   Sort Key: id
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=6
+   ->  Index Only Scan using holds_group_lookup on holds  (cost=0.29..12.34 rows=3 width=16) (actual time=0.012..0.013 rows=2 loops=1)
+         Index Cond: (group_id = ANY ('{673f9ec8-8de0-4eb5-b5ef-fed99d60ab8e}'::uuid[]))
+         Heap Fetches: 0
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=146
+ Planning Time: 0.297 ms
+ Execution Time: 0.031 ms
+(12 rows)
+
+                                                                    QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on seats  (cost=32.04..133.53 rows=1000 width=16) (actual time=0.057..0.112 rows=1000 loops=1)
+   Recheck Cond: (sector_id = '30000000-0000-4000-8000-000000000bb9'::uuid)
+   Heap Blocks: exact=9
+   Buffers: shared hit=16
+   ->  Bitmap Index Scan on seats_sector_id_row_no_seat_no_key  (cost=0.00..31.79 rows=1000 width=0) (actual time=0.046..0.046 rows=1000 loops=1)
+         Index Cond: (sector_id = '30000000-0000-4000-8000-000000000bb9'::uuid)
+         Buffers: shared hit=7
+ Planning:
+   Buffers: shared hit=46
+ Planning Time: 0.100 ms
+ Execution Time: 0.143 ms
+(11 rows)

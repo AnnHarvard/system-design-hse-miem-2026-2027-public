@@ -1,0 +1,113 @@
+go test ./... -count=1
+?   	github.com/nikolaysavelev/soldout/cmd/mailgw	[no test files]
+?   	github.com/nikolaysavelev/soldout/cmd/notifier	[no test files]
+?   	github.com/nikolaysavelev/soldout/cmd/soldout	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/booking/adapters/http	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/booking/adapters/pg	6.271s
+?   	github.com/nikolaysavelev/soldout/internal/booking/api	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/booking/app	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/booking/domain	1.431s
+?   	github.com/nikolaysavelev/soldout/internal/catalog/adapters/http	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/catalog/adapters/pg	3.742s
+?   	github.com/nikolaysavelev/soldout/internal/catalog/adapters/valkey	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/catalog/api	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/catalog/app	1.124s
+ok  	github.com/nikolaysavelev/soldout/internal/catalog/domain	1.295s
+ok  	github.com/nikolaysavelev/soldout/internal/notification/adapters/http	3.917s
+ok  	github.com/nikolaysavelev/soldout/internal/notification/adapters/kafka	0.835s
+?   	github.com/nikolaysavelev/soldout/internal/notification/adapters/log	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/notification/adapters/outboxpoll	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/notification/adapters/pg	3.519s
+?   	github.com/nikolaysavelev/soldout/internal/notification/api	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/notification/app	2.658s
+?   	github.com/nikolaysavelev/soldout/internal/payment/adapters/pg	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/payment/adapters/psp	3.056s
+?   	github.com/nikolaysavelev/soldout/internal/payment/api	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/payment/app	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/payment/domain	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/platform/cache	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/platform/config	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/platform/db	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/platform/eventbus	2.473s
+?   	github.com/nikolaysavelev/soldout/internal/platform/faults	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/platform/httpx	2.748s
+?   	github.com/nikolaysavelev/soldout/internal/platform/log	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/platform/metrics	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/platform/otel	2.426s
+ok  	github.com/nikolaysavelev/soldout/internal/platform/outbox	4.329s
+?   	github.com/nikolaysavelev/soldout/internal/queue/adapters/http	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/queue/adapters/pg	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/queue/adapters/valkey	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/queue/api	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/queue/app	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/queue/domain	1.539s
+?   	github.com/nikolaysavelev/soldout/internal/ticketing/adapters/http	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/ticketing/adapters/pg	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/ticketing/api	[no test files]
+?   	github.com/nikolaysavelev/soldout/internal/ticketing/app	[no test files]
+ok  	github.com/nikolaysavelev/soldout/internal/ticketing/domain	1.264s
+?   	github.com/nikolaysavelev/soldout/migrations	[no test files]
+?   	github.com/nikolaysavelev/soldout/seed	[no test files]
+ok  	github.com/nikolaysavelev/soldout/tools/invariant-checker	2.351s
+go vet ./...
+$GOPATH/bin/go-arch-lint check --output-color=false
+module: github.com/nikolaysavelev/soldout
+linters:
+   On | Base: component imports # always on
+   On | Advanced: vendor imports # switch 'allow.depOnAnyVendor = false' (or delete) to on
+  Off | Advanced: method calls and dependency injections # switch 'allow.deepScan = true' (or delete) to on
+
+OK - No warnings found
+lint-migrations: ok
+lint-semgrep: ok (2 файлов)
+Unable to find image 'alpine/helm:3.17.3' locally
+3.17.3: Pulling from alpine/helm
+786a3639e495: Pulling fs layer
+1fc5d12fafd3: Pulling fs layer
+6e771e15690e: Pulling fs layer
+1dcc636f12ca: Download complete
+1fc5d12fafd3: Download complete
+2431e3c09a27: Download complete
+6e771e15690e: Download complete
+6e771e15690e: Pull complete
+786a3639e495: Download complete
+1fc5d12fafd3: Pull complete
+786a3639e495: Pull complete
+Digest: sha256:d899e6316789fec04ee95300a18e454b7942539cbb3d89bde3e0655d6ca2e895
+Status: Downloaded newer image for alpine/helm:3.17.3
+Unable to find image 'ghcr.io/yannh/kubeconform:v0.8.0' locally
+v0.8.0: Pulling from yannh/kubeconform
+91519601f26b: Pulling fs layer
+c63f16d48db3: Pulling fs layer
+4e2b705e3bec: Pulling fs layer
+4e2b705e3bec: Download complete
+4e2b705e3bec: Pull complete
+c63f16d48db3: Download complete
+91519601f26b: Download complete
+91519601f26b: Pull complete
+c63f16d48db3: Pull complete
+Digest: sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+Status: Downloaded newer image for ghcr.io/yannh/kubeconform:v0.8.0
+kubeconform: Summary: 12 resources found parsing stdin - Valid: 12, Invalid: 0, Errors: 0, Skipped: 0
+Unable to find image 'openpolicyagent/conftest:v0.71.0' locally
+v0.71.0: Pulling from openpolicyagent/conftest
+2a7e537a5844: Pulling fs layer
+7dac1e0dda54: Pulling fs layer
+206c8733aa23: Pulling fs layer
+0de6aa898a33: Pulling fs layer
+44136fa355b3: Download complete
+0de6aa898a33: Download complete
+2a7e537a5844: Download complete
+e21863af954e: Download complete
+206c8733aa23: Download complete
+206c8733aa23: Pull complete
+7dac1e0dda54: Download complete
+0de6aa898a33: Pull complete
+2a7e537a5844: Pull complete
+7dac1e0dda54: Pull complete
+Digest: sha256:3ec6dad358db08acecda56b7a3184037cd810394a65046fafa4f33c7750141b1
+Status: Downloaded newer image for openpolicyagent/conftest:v0.71.0
+политики (conftest verify): 9 tests, 9 passed, 0 warnings, 0 failures, 0 exceptions, 0 skipped
+
+6 tests, 6 passed, 0 warnings, 0 failures, 0 exceptions
+lint-k8s: ok

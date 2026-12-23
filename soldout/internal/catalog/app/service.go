@@ -11,9 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
-
+	"sort"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/singleflight"
@@ -74,6 +74,7 @@ type Service struct {
 	cm      CacheMetrics
 	logger  *slog.Logger
 	sf      singleflight.Group
+	layouts sync.Map // sectorID → api.SectorLayout без статусов мест
 	seats   sync.Map // sectorID → []domain.Seat: то же для сборки карты (1 000 строк не читаются из БД на каждый промах)
 	refresh singleflight.Group
 }
@@ -124,6 +125,36 @@ func (s *Service) GetSeat(ctx context.Context, seatID int64) (api.Seat, error) {
 		return api.Seat{}, err
 	}
 	return seat.ToAPI(), nil
+}
+
+// SectorLayout подготавливает геометрию один раз на сектор. Занятость сюда не входит.
+func (s *Service) SectorLayout(ctx context.Context, sectorID uuid.UUID) (api.SectorLayout, error) {
+	if v, ok := s.layouts.Load(sectorID); ok {
+		return v.(api.SectorLayout), nil
+	}
+	seats, err := s.sectorSeats(ctx, sectorID)
+	if err != nil {
+		return api.SectorLayout{}, err
+	}
+	if len(seats) == 0 {
+		return api.SectorLayout{}, api.ErrSectorNotFound
+	}
+	layout := api.SectorLayout{VenueID: seats[0].VenueID, MinID: seats[0].ID, MaxID: seats[0].ID,
+		Seats: make([]api.SeatPos, len(seats))}
+	for i, seat := range seats {
+		layout.MinID = min(layout.MinID, seat.ID)
+		layout.MaxID = max(layout.MaxID, seat.ID)
+		layout.Seats[i] = api.SeatPos{ID: seat.ID, RowNo: seat.RowNo, No: seat.SeatNo}
+	}
+	sort.Slice(layout.Seats, func(i, j int) bool {
+		left, right := layout.Seats[i], layout.Seats[j]
+		if left.RowNo != right.RowNo {
+			return left.RowNo < right.RowNo
+		}
+		return left.No < right.No
+	})
+	s.layouts.Store(sectorID, layout)
+	return layout, nil
 }
 
 // SeatMap — сводка по секторам из проекции (один GROUP BY вместо 40 000 строк).
@@ -235,7 +266,9 @@ func (s *Service) sectorSeats(ctx context.Context, sectorID uuid.UUID) ([]domain
 	if err != nil {
 		return nil, err
 	}
-	s.seats.Store(sectorID, seats)
+	if len(seats) > 0 {
+		s.seats.Store(sectorID, seats)
+	}
 	return seats, nil
 }
 

@@ -1,0 +1,12 @@
+ calls | total_ms |  rows   |                                                query
+-------+----------+---------+------------------------------------------------------------------------------------------------------
+  3181 |   922.67 |  681643 | /* booking.sector_taken_seats */ SELECT seat_id FROM holds WHERE event_id = $1 AND status IN ($3, $4
+   695 |   828.04 |    1585 | /* booking.insert_group_holds */ INSERT INTO holds (id, event_id, seat_id, user_id, status, expires_
+  3181 |   466.06 | 3181000 | /* booking.sector_seats */ SELECT id, row_no, seat_no FROM seats WHERE sector_id = $1
+  2683 |   410.88 |    8049 | /* booking.group_holds_for_update */ SELECT id, event_id, seat_id, user_id, status, expires_at, crea
+  2486 |   245.48 |    7458 | /* booking.insert_group_holds */ INSERT INTO holds (id, event_id, seat_id, user_id, status, expires_
+   598 |    97.75 |    1790 | /* booking.group_hold_ids */ SELECT id FROM holds WHERE group_id = ANY($1) ORDER BY id
+   296 |    43.43 |     889 | /* booking.group_holds */ SELECT id, event_id, seat_id, user_id, status, expires_at, created_at, gro
+  3181 |    37.79 |    3181 | /* booking.insert_group */ INSERT INTO hold_groups (id, event_id, sector_id, user_id, n, idempotency
+  3297 |    26.00 |     296 | /* booking.get_group_by_key */ SELECT id, event_id, sector_id, user_id, n, idempotency_key, created_
+(9 rows)

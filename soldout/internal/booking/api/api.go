@@ -97,6 +97,18 @@ type Hold struct {
 	Status    HoldStatus `json:"status"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	CreatedAt time.Time  `json:"created_at"`
+	GroupID   *uuid.UUID `json:"group_id,omitempty"` // HW1, V3: hold входит в группу смежных мест
+}
+
+// GroupHold — POST /v1/holds/group: N смежных мест одного ряда, удержанных атомарно.
+type GroupHold struct {
+	ID        uuid.UUID `json:"group_id"`
+	EventID   uuid.UUID `json:"event_id"`
+	SectorID  uuid.UUID `json:"sector_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	RowNo     int       `json:"row"`
+	Holds     []Hold    `json:"holds"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 // Order — заказ.
@@ -122,8 +134,20 @@ type CreateHoldInput struct {
 	AdmissionToken string
 }
 
-// CreateOrderInput — POST /v1/orders.
+// CreateGroupHoldInput — POST /v1/holds/group.
+type CreateGroupHoldInput struct {
+	EventID        uuid.UUID
+	SectorID       uuid.UUID
+	UserID         uuid.UUID
+	N              int
+	PreferRow      int // 0 — с первого ряда
+	AdmissionToken string
+	IdempotencyKey string
+}
+
+// CreateOrderInput — POST /v1/orders. Либо HoldIDs, либо GroupID (заказ на всю группу).
 type CreateOrderInput struct {
+	GroupID        uuid.UUID
 	HoldIDs        []uuid.UUID
 	UserID         uuid.UUID
 	IdempotencyKey string
@@ -154,6 +178,8 @@ var (
 	ErrIdempotencyConflict = errors.New("booking: Idempotency-Key уже использован с другими параметрами")
 	ErrValidation          = errors.New("booking: некорректные данные")
 	ErrAdmissionRequired   = errors.New("booking: нужен действующий токен допуска (X-Admission-Token)")
+	ErrNoAdjacentSeats     = errors.New("booking: нет свободного отрезка из N смежных мест в секторе")
+	ErrGroupPartial        = errors.New("booking: hold входит в группу — операция только над группой целиком")
 )
 
 // PaymentGateway — порт к модулю payment (реализует payment/app).
@@ -205,6 +231,8 @@ type Service interface {
 	SoldCounter
 	CreateHold(ctx context.Context, in CreateHoldInput) (Hold, error)
 	ReleaseHold(ctx context.Context, holdID uuid.UUID) error
+	CreateGroupHold(ctx context.Context, in CreateGroupHoldInput) (GroupHold, bool, error) // bool: true — группа создана, false — повтор
+	ReleaseGroup(ctx context.Context, groupID uuid.UUID) error
 	GetHold(ctx context.Context, holdID uuid.UUID) (Hold, error)
 	CreateOrder(ctx context.Context, in CreateOrderInput) (Order, bool, error) // bool: true — заказ создан, false — повтор
 	PayOrder(ctx context.Context, in PayOrderInput) (Order, error)

@@ -19,6 +19,7 @@ type Hold struct {
 	Status    api.HoldStatus
 	ExpiresAt time.Time
 	CreatedAt time.Time
+	GroupID   *uuid.UUID // HW1, V3: групповой hold; nil — обычный
 }
 
 // NewHold создаёт активный hold на ttl.
@@ -61,5 +62,5 @@ func CanHoldMore(current int) bool { return current < api.MaxTicketsPerUser }
 
 // ToAPI — DTO.
 func (h Hold) ToAPI() api.Hold {
-	return api.Hold{ID: h.ID, EventID: h.EventID, SeatID: h.SeatID, UserID: h.UserID, Status: h.Status, ExpiresAt: h.ExpiresAt, CreatedAt: h.CreatedAt}
+	return api.Hold{ID: h.ID, EventID: h.EventID, SeatID: h.SeatID, UserID: h.UserID, Status: h.Status, ExpiresAt: h.ExpiresAt, CreatedAt: h.CreatedAt, GroupID: h.GroupID}
 }

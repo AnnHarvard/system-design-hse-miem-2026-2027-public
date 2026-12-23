@@ -103,3 +103,32 @@ func TestSectorSeatMap_SingleflightOnMiss(t *testing.T) {
 		t.Fatalf("ожидалось одно фоновое обновление (2 запроса к БД всего), получено %d", n)
 	}
 }
+
+type layoutRepo struct {
+	Repository
+	calls int
+}
+
+func (r *layoutRepo) SeatsBySector(_ context.Context, id uuid.UUID) ([]domain.Seat, error) {
+	r.calls++
+	return []domain.Seat{
+		{SectorID: id, ID: 10, RowNo: 2, SeatNo: 1},
+		{SectorID: id, ID: 23, RowNo: 1, SeatNo: 2},
+		{SectorID: id, ID: 99, RowNo: 1, SeatNo: 1},
+	}, nil
+}
+
+func TestSectorLayout(t *testing.T) {
+	r := &layoutRepo{}
+	s := New(r, nil, Options{}, nil, slog.Default())
+	sector := uuid.New()
+	for i := 0; i < 2; i++ {
+		l, err := s.SectorLayout(context.Background(), sector)
+		if err != nil || l.MinID != 10 || l.MaxID != 99 || len(l.Seats) != 3 || l.Seats[0].ID != 99 || l.Seats[1].ID != 23 || l.Seats[2].ID != 10 {
+			t.Fatalf("схема должна быть упорядочена по ряду и месту: %+v, %v", l, err)
+		}
+	}
+	if r.calls != 1 {
+		t.Fatalf("повторное чтение одного сектора вызвало %d обращений к БД", r.calls)
+	}
+}
